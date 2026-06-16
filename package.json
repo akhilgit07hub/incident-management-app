@@ -1,0 +1,74 @@
+{
+  "name": "incident-management",
+  "version": "1.0.0",
+  "description": "A simple CAP project.",
+  "repository": "<Add your repository here>",
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "@sap-cloud-sdk/resilience": "^4.6.0",
+    "@sap/cds": "^9.9.1",
+    "express": "^5.2.1"
+  },
+  "devDependencies": {
+    "@cap-js/cds-types": "^0.6.0",
+    "@cap-js/sqlite": "^2.4.0",
+    "@sap/cds-dk": "^9",
+    "@sap/ux-specification": "^1.144.3",
+    "axios": "^1.7.7",
+    "chai": "^4.5.0",
+    "chai-as-promised": "^7.1.2",
+    "chai-subset": "^1.6.0",
+    "jest": "^29.7.0"
+  },
+  "scripts": {
+    "test": "jest tests/test.js",
+    "start": "cds-serve",
+    "watch-incidents": "cds watch --open incidents/webapp/index.html?sap-ui-xx-viewCache=false"
+  },
+  "sapux": [
+    "app/incidents"
+  ],
+  "cds": {
+    "requires": {
+      "auth": {
+        "kind": "mocked",
+        "users": {
+          "alice": {
+            "roles": [
+              "support",
+              "admin",
+              "identified-user"
+            ]
+          },
+          "bob": {
+            "roles": [
+              "admin",
+              "identified-user"
+            ]
+          },
+          "incident.support@tester.sap.com": {
+            "roles": [
+              "support",
+              "admin",
+              "identified-user"
+            ]
+          }
+        }
+      },
+      "API_BUSINESS_PARTNER": {
+        "kind": "odata-v2",
+        "model": "srv/external/API_BUSINESS_PARTNER"
+      }
+    },
+    "[production]": {
+      "requires": {
+        "API_BUSINESS_PARTNER": {
+          "credentials": {
+            "destination": "API_BUSINESS_PARTNER"
+          }
+        }
+      }
+    }
+  }
+}

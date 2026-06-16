@@ -1,0 +1,143 @@
+_schema-version: 3.3.0
+ID: incident-management
+version: 1.0.10
+description: "A simple CAP project."
+
+parameters:
+  enable-parallel-deployments: true
+  deploy_mode: html5-repo
+
+build-parameters:
+  before-all:
+    - builder: custom
+      commands:
+        - npm ci
+        - npx cds build --production
+        - mkdir -p resources
+
+modules:
+  # ------------------------------------------------------------
+  # CAP Service Module
+  # ------------------------------------------------------------
+  - name: incident-management-srv
+    type: nodejs
+    path: gen/srv
+
+    parameters:
+      instances: 1
+      buildpack: nodejs_buildpack
+
+    build-parameters:
+      builder: npm-ci
+
+    provides:
+      - name: srv-api
+        properties:
+          srv-url: ${default-url}
+
+    requires:
+      - name: incident-management-destination-service
+        parameters:
+          config:
+            sap.cloud.service: "incident-management"
+
+  # ------------------------------------------------------------
+  # App Router Module
+  # ------------------------------------------------------------
+  - name: incident-management
+    type: approuter.nodejs
+    path: app/router
+
+    parameters:
+      keep-existing-routes: true
+      disk-quota: 256M
+      memory: 256M
+
+    requires:
+      - name: srv-api
+        group: destinations
+        properties:
+          name: srv-api
+          url: ~{srv-url}
+          forwardAuthToken: true
+
+      - name: incident-management-destination-service
+
+    provides:
+      - name: app-api
+        properties:
+          app-protocol: ${protocol}
+          app-uri: ${default-uri}
+
+  # ------------------------------------------------------------
+  # HTML5 Content Deployer
+  # ------------------------------------------------------------
+  - name: incident-management-app-content
+    type: com.sap.application.content
+    path: .
+
+    requires:
+      - name: incident-management_html_repo_host
+        parameters:
+          content-target: true
+
+    build-parameters:
+      build-result: resources
+
+      requires:
+        - artifacts:
+            - nsincidents.zip
+          name: nsincidents
+          target-path: resources/
+
+  # ------------------------------------------------------------
+  # SAPUI5 HTML5 Application
+  # ------------------------------------------------------------
+  - name: nsincidents
+    type: html5
+    path: app/incidents
+
+    build-parameters:
+      build-result: dist
+      builder: custom
+
+      commands:
+        - npm install --legacy-peer-deps
+        - npx ui5 build --clean-dest --dest dist --include-task=generateCachebusterInfo
+        
+      supported-platforms: []
+
+      ignore:
+        - "node_modules/"
+
+resources:
+  # ------------------------------------------------------------
+  # Destination Service
+  # ------------------------------------------------------------
+  - name: incident-management-destination-service
+    type: org.cloudfoundry.managed-service
+
+    parameters:
+      service: destination
+      service-plan: lite
+
+      config:
+        HTML5Runtime_enabled: true
+        existing_destinations_policy: update
+        version: 1.0.0
+
+        html5-apps-repo-blueprint:
+          html5-apps-repo-service: incident-management_html_repo_host
+
+    requires:
+      - name: srv-api
+
+  # ------------------------------------------------------------
+  # HTML5 App Repository Host
+  # ------------------------------------------------------------
+  - name: incident-management_html_repo_host
+    type: org.cloudfoundry.managed-service
+
+    parameters:
+      service: html5-apps-repo
+      service-plan: app-host
